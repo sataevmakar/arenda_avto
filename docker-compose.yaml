@@ -1,0 +1,20 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: arenda_avto_db
+    environment:
+      POSTGRES_USER: arenda_user
+      POSTGRES_PASSWORD: arenda_password
+      POSTGRES_DB: arenda_avto
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U arenda_user -d arenda_avto"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:

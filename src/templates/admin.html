@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% set active_tab = "admin" %}
+{% block title %}Панель администратора — АрендаАвто{% endblock %}
+{% block content %}
+  <h1>Панель администратора и оператора</h1>
+  <p class="subtitle">Состояние системы, тенанты, кредитная тарификация, автопарк и настройки ({{ env_mode }})</p>
+
+  <div class="grid-4">
+    <div class="card">
+      <div class="metric-lbl">Тенантов</div>
+      <div class="metric-val">{{ tenants | length }}</div>
+    </div>
+    <div class="card">
+      <div class="metric-lbl">Пользователей</div>
+      <div class="metric-val">{{ users | length }}</div>
+    </div>
+    <div class="card">
+      <div class="metric-lbl">Автомобилей</div>
+      <div class="metric-val">{{ cars | length }}</div>
+    </div>
+    <div class="card">
+      <div class="metric-lbl">Платежей</div>
+      <div class="metric-val">{{ payments | length }}</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Тенанты и тарификация (абонентская плата + ресурсы)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Тенант</th>
+          <th>Статус</th>
+          <th>Абонплата/сут</th>
+          <th>Авто / Сценарии / Датчики</th>
+          <th>Итого/сут</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in tenants %}
+        {% set calc = tariffs.get(t.id) %}
+        <tr>
+          <td>{{ t.id }}</td>
+          <td>{{ t.name }}</td>
+          <td>{{ "Заблокирован" if t.is_blocked else "Активен" }}</td>
+          <td>{{ "%.2f"|format(t.daily_subscription) }} ₽</td>
+          <td>{{ t.connected_cars_count }} / {{ t.automation_scenarios_count }} / {{ t.connected_sensors_count }}</td>
+          <td><strong>{{ "%.2f"|format(calc.total_daily_cost if calc else 0) }} ₽</strong></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h2>Пользователи и контроль задолженностей</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Логин</th>
+            <th>Роль</th>
+            <th>Долг</th>
+            <th>Блок</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+          <tr>
+            <td>{{ u.id }}</td>
+            <td>{{ u.username }}</td>
+            <td>{{ u.role }}</td>
+            <td>{{ "%.2f"|format(u.debt_amount) }} ₽</td>
+            <td>{{ "Да" if u.is_blocked else "Нет" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Системные события и уведомления</h2>
+      {% for n in notifications %}
+        <div class="note-item">{{ n.message }}</div>
+      {% endfor %}
+    </div>
+  </div>
+{% endblock %}

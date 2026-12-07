@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% set active_tab = "client" %}
+{% block title %}Кабинет клиента — АрендаАвто{% endblock %}
+{% block content %}
+  <h1>Рабочий стол клиента</h1>
+  <p class="subtitle">Онлайн-бронирование, статусы автомобилей, фотофиксация и внутренние уведомления</p>
+
+  <div class="grid-4">
+    <div class="card">
+      <div class="metric-lbl">Свободно авто</div>
+      <div class="metric-val">{{ cars | selectattr("status", "equalto", "свободен") | list | length }}</div>
+    </div>
+    <div class="card">
+      <div class="metric-lbl">Забронировано</div>
+      <div class="metric-val">{{ cars | selectattr("status", "equalto", "забронирован") | list | length }}</div>
+    </div>
+    <div class="card">
+      <div class="metric-lbl">В аренде</div>
+      <div class="metric-val">{{ cars | selectattr("status", "equalto", "в аренде") | list | length }}</div>
+    </div>
+    <div class="card">
+      <div class="metric-lbl">Задолженность</div>
+      <div class="metric-val">{{ "%.2f"|format(user.debt_amount if user else 0) }} ₽</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h2>Бронирование авто</h2>
+      {% if user %}
+      <form action="/ui/book" method="post">
+        <input type="hidden" name="user_id" value="{{ user.id }}" />
+        <div class="form-row">
+          <label for="car_id">Автомобиль</label>
+          <select id="car_id" name="car_id">
+            {% for car in cars %}
+              <option value="{{ car.id }}">{{ car.model_name }} ({{ car.plate_number }}) — {{ car.status }} — {{ car.hourly_rate }} ₽/ч</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-row">
+          <label for="hours">Длительность (часов)</label>
+          <input id="hours" name="hours" type="number" min="1" max="720" value="4" required />
+        </div>
+        <div class="form-row">
+          <label for="prepayment_amount">Предоплата (₽)</label>
+          <input id="prepayment_amount" name="prepayment_amount" type="number" step="0.01" min="0" value="400" required />
+        </div>
+        <button type="submit">Забронировать</button>
+      </form>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2>Профиль и настройки</h2>
+      {% if user %}
+      <form action="/ui/profile" method="post">
+        <input type="hidden" name="user_id" value="{{ user.id }}" />
+        <div class="form-row">
+          <label>Логин: <strong>{{ user.username }}</strong></label>
+        </div>
+        <div class="form-row">
+          <label for="email">E-mail</label>
+          <input id="email" name="email" type="email" value="{{ user.email }}" required />
+        </div>
+        <div class="form-row">
+          <label for="phone">Телефон</label>
+          <input id="phone" name="phone" type="text" value="{{ user.phone }}" required />
+        </div>
+        <button type="submit">Сохранить профиль</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Автопарк и статусы</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Модель</th>
+          <th>Госномер</th>
+          <th>Тариф/ч</th>
+          <th>Статус</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for car in cars %}
+        <tr>
+          <td>{{ car.id }}</td>
+          <td>{{ car.model_name }}</td>
+          <td>{{ car.plate_number }}</td>
+          <td>{{ car.hourly_rate }} ₽</td>
+          <td>
+            {% if car.status == "свободен" %}
+              <span class="badge badge-free">свободен</span>
+            {% elif car.status == "забронирован" %}
+              <span class="badge badge-reserved">забронирован</span>
+            {% else %}
+              <span class="badge badge-rent">в аренде</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h2>Мои брони и авто в аренде</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Авто ID</th>
+            <th>Часов</th>
+            <th>Сумма</th>
+            <th>Статус</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in bookings %}
+          <tr>
+            <td>{{ b.id }}</td>
+            <td>{{ b.car_id }}</td>
+            <td>{{ b.hours }}</td>
+            <td>{{ "%.2f"|format(b.total_amount) }} ₽</td>
+            <td>{{ b.status }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Уведомления и помощь (FAQ)</h2>
+      {% for n in notifications %}
+        <div class="note-item">{{ n.message }}</div>
+      {% endfor %}
+      <p class="subtitle" style="margin-top:12px; margin-bottom:0;">
+        <strong>FAQ:</strong> Выберите свободный автомобиль, укажите часы и предоплату. При выдаче и возврате прикрепите фото.
+      </p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Фотофиксация (выдача и возврат)</h2>
+    {% if user %}
+    <form action="/ui/photo" method="post" enctype="multipart/form-data" style="margin-bottom:16px;">
+      <input type="hidden" name="user_id" value="{{ user.id }}" />
+      <div class="grid-2" style="margin-bottom:0;">
+        <div class="form-row">
+          <label for="photo_car_id">Автомобиль</label>
+          <select id="photo_car_id" name="car_id">
+            {% for car in cars %}
+              <option value="{{ car.id }}">{{ car.model_name }} ({{ car.plate_number }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-row">
+          <label for="stage">Этап</label>
+          <select id="stage" name="stage">
+            <option value="handover">Выдача (handover)</option>
+            <option value="return">Возврат (return)</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <label for="notes">Примечание</label>
+        <input id="notes" name="notes" type="text" placeholder="Состояние кузова и салона" />
+      </div>
+      <div class="form-row">
+        <label for="file">Файл фото</label>
+        <input id="file" name="file" type="file" required />
+      </div>
+      <button type="submit">Загрузить фото</button>
+    </form>
+    {% endif %}
+
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Этап</th>
+          <th>Авто ID</th>
+          <th>Файл</th>
+          <th>Выгрузка</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in photos %}
+        <tr>
+          <td>{{ p.id }}</td>
+          <td>{{ p.stage }}</td>
+          <td>{{ p.car_id }}</td>
+          <td>{{ p.filename }}</td>
+          <td><a href="/api/fleet/photos/{{ p.id }}/download">Скачать</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}
